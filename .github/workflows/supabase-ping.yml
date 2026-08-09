@@ -1,0 +1,36 @@
+# .github/workflows/supabase-ping.yml
+#
+# Tiene sveglio il progetto Supabase del database barcode.
+# Il piano free mette in pausa i progetti dopo ~7 giorni senza richieste:
+# questa action fa una chiamata leggera ogni giorno.
+
+name: Supabase keepalive
+
+on:
+  schedule:
+    # Ogni giorno alle 04:17 UTC. Un orario "strano" riduce il rischio
+    # che GitHub rimandi il job per congestione (succede alle ore tonde).
+    - cron: '17 4 * * *'
+  workflow_dispatch:   # permette di lanciarlo a mano dalla tab Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping tabella barcodes
+        run: |
+          CODE=$(curl -s -o /tmp/out.txt -w "%{http_code}" \
+            -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_KEY }}" \
+            -H "Prefer: count=exact" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/barcodes?select=barcode&limit=1")
+
+          echo "HTTP $CODE"
+          cat /tmp/out.txt
+
+          if [ "$CODE" != "200" ] && [ "$CODE" != "206" ]; then
+            echo "::error::Supabase non ha risposto correttamente (HTTP $CODE)"
+            exit 1
+          fi
+
+          echo "Progetto sveglio."
